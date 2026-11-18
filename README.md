@@ -30,13 +30,12 @@ Each run downloads 375 MB (about a minute). Plots go to `plots/`, qlogs and cwnd
 
 ## Results
 
-| run | goodput | cwnd after a CE mark |
-|---|---|---|
-| ECN | 42.5 Mbit/s | 0.70 x cwnd |
-| ECN + ABE | 45.2 Mbit/s | 0.85 x cwnd |
+Single run per scenario, 50 Mbit/s, 80 ms RTT, codel (5 ms target), BDP about 347 packets.
+
+| Run                  | Goodput     | Cwnd after a CE mark        |
+| -------------------- | ----------- | --------------------------- |
+| No ECN (CoDel drops) | 46.9 Mbit/s | – (0.70 × cwnd on loss)     |
+| ECN                  | 43.1 Mbit/s | 0.70 × cwnd (\~405 → \~285) |
+| ECN + ABE            | 46.2 Mbit/s | 0.85 × cwnd (\~400 → \~343) |
 
 ![](plots/cwnd_ecn_vs_abe.png)
-
-With plain ECN, cwnd drops below the BDP after each CE mark, so the link goes idle for a while. With ABE it only drops to about the BDP, so the link stays full and throughput goes up by about 6%, with the same short queue.
-
-Without ECN, picoquic's cubic ignores single losses, so codel has to drop a lot of packets before cwnd comes down (`plots/cwnd_noecn.png`).

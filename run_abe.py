@@ -17,7 +17,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
-from run_ecn import BDP, PLOTS, RESULTS, goodput, load_cwnd, plot, run, topology_down, topology_up
+from run_ecn import BDP, PLOTS, RESULTS, goodput, load_cwnd, plot, run, topology_down, topology_up, ymax
 
 
 def backoffs(t, cwnd):
@@ -32,17 +32,21 @@ def lowest_after_backoff(t, cwnd):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--picoquic", required=True, help="picoquic checkout with ABE, built in build/")
+    ap.add_argument("--picoquic", help="picoquic checkout with ABE, built in build/")
+    ap.add_argument("--plot-only", action="store_true", help="redraw the plots from results/, no runs")
     args = ap.parse_args()
+    if not args.plot_only and not args.picoquic:
+        ap.error("--picoquic is required unless --plot-only is given")
 
-    ecn_dir = os.path.join(RESULTS, "ecn")
-    topology_up()
-    try:
-        abe_dir = run("abe", args.picoquic, ecn=True, cc_option="A")
-        if not os.path.exists(os.path.join(ecn_dir, "client.txt")):
-            ecn_dir = run("ecn", args.picoquic, ecn=True, cc_option="R")
-    finally:
-        topology_down()
+    ecn_dir, abe_dir = os.path.join(RESULTS, "ecn"), os.path.join(RESULTS, "abe")
+    if not args.plot_only:
+        topology_up()
+        try:
+            abe_dir = run("abe", args.picoquic, ecn=True, cc_option="A")
+            if not os.path.exists(os.path.join(ecn_dir, "client.txt")):
+                ecn_dir = run("ecn", args.picoquic, ecn=True, cc_option="R")
+        finally:
+            topology_down()
 
     t_abe, c_abe = load_cwnd(abe_dir)
     t_ecn, c_ecn = load_cwnd(ecn_dir)
@@ -54,7 +58,7 @@ def main():
     plt.plot(t_abe, c_abe, color="tab:green", drawstyle="steps-post", label="ECN + ABE (beta 0.85)")
     plt.axhline(BDP, color="gray", ls="--", lw=1, label="BDP")
     plt.xlim(0, 60)
-    plt.ylim(0, max(c for x, c in zip(t_abe, c_abe) if x > 2) * 1.2)
+    plt.ylim(0, ymax([(t_ecn, c_ecn), (t_abe, c_abe)]))
     plt.xlabel("time (s)")
     plt.ylabel("cwnd (packets)")
     plt.title("CUBIC with ECN, with and without ABE")

@@ -166,13 +166,17 @@ def goodput(out):
     return 0.0
 
 
+def ymax(traces, tmax=60):
+    return max([BDP] + [c for t, cwnd in traces for x, c in zip(t, cwnd) if x <= tmax]) * 1.1
+
+
 def plot(t, cwnd, title, filename, color="tab:blue", tmax=60):
     os.makedirs(PLOTS, exist_ok=True)
     plt.figure(figsize=(9, 4))
     plt.plot(t, cwnd, color=color, drawstyle="steps-post")
     plt.axhline(BDP, color="gray", ls="--", lw=1, label="BDP")
     plt.xlim(0, tmax)
-    plt.ylim(0, max(c for x, c in zip(t, cwnd) if x > 2) * 1.2)
+    plt.ylim(0, ymax([(t, cwnd)], tmax))
     plt.xlabel("time (s)")
     plt.ylabel("cwnd (packets)")
     plt.title(title)
@@ -185,16 +189,21 @@ def plot(t, cwnd, title, filename, color="tab:blue", tmax=60):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--picoquic", required=True, help="picoquic checkout, built in build/")
+    ap.add_argument("--picoquic", help="picoquic checkout, built in build/")
+    ap.add_argument("--plot-only", action="store_true", help="redraw the plots from results/, no runs")
     args = ap.parse_args()
+    if not args.plot_only and not args.picoquic:
+        ap.error("--picoquic is required unless --plot-only is given")
 
-    topology_up()
-    try:
-        # -H R: CUBIC with beta = 0.7 (RFC 9438). Use the default option on unpatched picoquic.
-        noecn = run("noecn", args.picoquic, ecn=False, cc_option="R")
-        ecn = run("ecn", args.picoquic, ecn=True, cc_option="R")
-    finally:
-        topology_down()
+    noecn, ecn = os.path.join(RESULTS, "noecn"), os.path.join(RESULTS, "ecn")
+    if not args.plot_only:
+        topology_up()
+        try:
+            # -H R: CUBIC with beta = 0.7 (RFC 9438). Use the default option on unpatched picoquic.
+            noecn = run("noecn", args.picoquic, ecn=False, cc_option="R")
+            ecn = run("ecn", args.picoquic, ecn=True, cc_option="R")
+        finally:
+            topology_down()
 
     t, c = load_cwnd(noecn)
     plot(t, c, f"CUBIC without ECN ({goodput(noecn):.1f} Mbit/s)", "cwnd_noecn.png")
